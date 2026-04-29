@@ -1,0 +1,25 @@
+[task]
+name = "swarmbench/ai-dial-admin-multibug-8-utility-modules"
+description = "Fix eight independent bugs across AI DIAL Admin Frontend utility modules: deployment config validation missing GPU limit check, role permission resolver using AND instead of OR logic, model config merger performing shallow instead of deep merge, pagination helper off-by-one error, CSV exporter missing field escaping, entity search filter case-sensitive and null-unsafe, API response transformer failing on array responses, and audit log formatter applying timezone offset in wrong direction."
+
+[metadata]
+verifier_type = "executable"
+domain = "code-swe"
+coordination_pattern = "fan-out-synthesize"
+human_solving_hours_estimate = 4.0
+human_solving_hours_justification = "Eight independent bugs across utility modules. Two are simple one-line fixes (~10min each): pagination Math.floor->Math.ceil, role resolver every->some. Three are moderate requiring logic changes (~30min each): deployment validator adding GPU check, audit formatter fixing offset sign, entity filter adding null check + toLowerCase. Three are more complex requiring structural changes (~45min each): config merger implementing deep merge, CSV exporter adding proper escaping, API transformer handling arrays. Total ~4h for a developer unfamiliar with the codebase."
+estimated_sub_agents = 9
+input_token_estimate = 35000
+reference_link = "https://github.com/epam/ai-dial-admin-frontend"
+why_multi_agent = "Eight bugs are spread across eight independent utility modules with no shared dependencies. A single agent must sequentially read, understand, and fix each module while maintaining context about all eight problems simultaneously. With 8 files to fix and 8 corresponding test files to understand (16 files total), context window pressure builds quickly. Eight parallel sub-agents can each focus on one module with clean isolated context (one source file + one test file), then a synthesizer verifies all tests pass together."
+
+[agent]
+timeout_sec = 600
+
+[verifier]
+timeout_sec = 300
+
+[environment]
+cpus = 2
+memory_mb = 4096
+build_timeout_sec = 600

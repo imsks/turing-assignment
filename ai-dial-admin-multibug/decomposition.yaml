@@ -1,0 +1,119 @@
+coordination_pattern: fan-out-synthesize
+
+sub_tasks:
+  - id: fix_deployment_validator
+    description: >
+      Fix the GPU validation bug in /workspace/src/deployment-validator.js.
+      The validator correctly checks that CPU request <= CPU limit and memory
+      request <= memory limit, but is missing the equivalent check for GPU
+      resources. When gpuRequest exceeds gpuLimit, no error is reported.
+      Add the missing validation check following the same pattern as CPU/memory.
+      Verify the fix by running: node /workspace/tests/deployment-validator.test.js
+    depends_on: []
+    parallel_group: fix
+
+  - id: fix_role_permission_resolver
+    description: >
+      Fix the role matching logic in /workspace/src/role-permission-resolver.js.
+      The hasAnyRequiredRole function incorrectly requires the user to have ALL
+      of the required roles (uses Array.every) when it should grant access if
+      the user has ANY one of the required roles (should use Array.some).
+      This blocks legitimate users who have one valid admin role but not all
+      listed admin role variants.
+      Verify the fix by running: node /workspace/tests/role-permission-resolver.test.js
+    depends_on: []
+    parallel_group: fix
+
+  - id: fix_model_config_merger
+    description: >
+      Fix the merge strategy in /workspace/src/model-config-merger.js.
+      The mergeModelConfig function uses the spread operator for a shallow merge,
+      which completely replaces nested objects instead of recursively merging them.
+      For example, overriding endpoint.timeout destroys the existing endpoint.url.
+      Implement a recursive deep merge that preserves nested object properties
+      while still overriding specified values. Arrays should be replaced, not merged.
+      Verify the fix by running: node /workspace/tests/model-config-merger.test.js
+    depends_on: []
+    parallel_group: fix
+
+  - id: fix_pagination_helper
+    description: >
+      Fix the page calculation in /workspace/src/pagination-helper.js.
+      The getTotalPages function uses Math.floor instead of Math.ceil, which
+      causes the last partial page to be dropped. For example, 11 items with
+      5 per page should yield 3 pages but currently returns 2.
+      Change Math.floor to Math.ceil.
+      Verify the fix by running: node /workspace/tests/pagination-helper.test.js
+    depends_on: []
+    parallel_group: fix
+
+  - id: fix_csv_entity_exporter
+    description: >
+      Fix the CSV field escaping in /workspace/src/csv-entity-exporter.js.
+      The escapeCSVField function does not properly handle fields containing
+      commas, double quotes, or newlines. Per RFC 4180, such fields must be
+      enclosed in double quotes, and any embedded double quotes must be escaped
+      by doubling them. Currently, all fields are converted to strings without
+      any quoting, which breaks CSV parsing when field values contain delimiters.
+      Verify the fix by running: node /workspace/tests/csv-entity-exporter.test.js
+    depends_on: []
+    parallel_group: fix
+
+  - id: fix_entity_search_filter
+    description: >
+      Fix two bugs in /workspace/src/entity-search-filter.js.
+      Bug 1: The matchesSearchTerm function performs case-sensitive comparison,
+      so searching for "gpt" doesn't match entities named "GPT-4". Both the
+      search term and field values should be lowercased before comparison.
+      Bug 2: The function crashes with a TypeError when entity fields are
+      null or undefined (e.g., a model with no description). Add a null check
+      before calling string methods on field values.
+      Verify the fix by running: node /workspace/tests/entity-search-filter.test.js
+    depends_on: []
+    parallel_group: fix
+
+  - id: fix_api_response_transformer
+    description: >
+      Fix the response handling in /workspace/src/api-response-transformer.js.
+      The transformResponse function assumes apiResponse.data is always an object
+      and uses Object.entries() to iterate over it. When the API returns a list
+      endpoint response where data is an array, Object.entries produces indexed
+      key-value pairs instead of preserving the array structure, or it may throw.
+      Add an Array.isArray check and handle array data by passing it through
+      directly. Also fix transformListResponse to properly extract items from
+      array responses.
+      Verify the fix by running: node /workspace/tests/api-response-transformer.test.js
+    depends_on: []
+    parallel_group: fix
+
+  - id: fix_audit_log_formatter
+    description: >
+      Fix the timezone conversion in /workspace/src/audit-log-formatter.js.
+      The formatTimestamp function applies the timezone offset with the wrong
+      sign (subtracts instead of adds). The offset convention is:
+      offset = local - UTC (e.g., EST = -300, IST = +330).
+      To convert UTC to local: localTime = UTC + offset.
+      The buggy code subtracts the offset, causing times to be shifted in the
+      wrong direction (e.g., EST shows +5h instead of -5h from UTC).
+      Verify the fix by running: node /workspace/tests/audit-log-formatter.test.js
+    depends_on: []
+    parallel_group: fix
+
+  - id: synthesize_and_verify
+    description: >
+      After all eight bug fixes are applied, run the complete test suite to
+      verify that all tests pass together without conflicts. Run each test
+      file sequentially and confirm all 8 produce "ALL TESTS PASSED" output.
+      Verify no fix introduced regressions in other modules by checking that
+      module exports remain unchanged and no shared state exists between modules.
+      Final verification command: for f in /workspace/tests/*.test.js; do node "$f"; done
+    depends_on:
+      - fix_deployment_validator
+      - fix_role_permission_resolver
+      - fix_model_config_merger
+      - fix_pagination_helper
+      - fix_csv_entity_exporter
+      - fix_entity_search_filter
+      - fix_api_response_transformer
+      - fix_audit_log_formatter
+    parallel_group: synthesize
